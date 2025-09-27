@@ -1,6 +1,5 @@
 
-
-module.exports = io => {
+module.exports = (io, games) => {
     io.on('connection', socket => {
         console.log('New socket connection');
 
@@ -13,21 +12,50 @@ module.exports = io => {
         });
         
         socket.on('joinGame', function(data) {
-
-            currentCode = data.code;
+            const { code, password } = data;
+            
+            console.log('Join game request:', { code, hasPassword: !!password });
+            
+            // Check if room exists and password matches
+            if (games[code]) {
+                if (games[code].password && games[code].password !== password) {
+                    console.log('Invalid password for room:', code);
+                    socket.emit('joinError', { message: 'Invalid password' });
+                    return;
+                }
+            }
+            
+            currentCode = code;
             socket.join(currentCode);
+            
             if (!games[currentCode]) {
-                games[currentCode] = true;
+                // First player creating the room
+                games[currentCode] = {
+                    password: password || null,
+                    players: 1,
+                    createdAt: new Date()
+                };
+                console.log('Room created:', currentCode, 'with password:', !!password);
+                socket.emit('roomCreated', { code: currentCode });
                 return;
             }
             
-            io.to(currentCode).emit('startGame');
+            // Second player joining existing room
+            if (games[currentCode].players === 1) {
+                games[currentCode].players = 2;
+                console.log('Second player joined:', currentCode);
+                io.to(currentCode).emit('startGame');
+            } else {
+                console.log('Room is full:', currentCode);
+                socket.emit('joinError', { message: 'Room is full' });
+            }
         });
 
         socket.on('disconnect', function() {
             console.log('socket disconnected');
 
             if (currentCode) {
+                console.log('Player disconnected from room:', currentCode);
                 io.to(currentCode).emit('gameOverDisconnect');
                 delete games[currentCode];
             }

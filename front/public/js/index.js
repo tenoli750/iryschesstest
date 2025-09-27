@@ -111,7 +111,8 @@ updateStatus()
 var urlParams = new URLSearchParams(window.location.search);
 if (urlParams.get('code')) {
     socket.emit('joinGame', {
-        code: urlParams.get('code')
+        code: urlParams.get('code'),
+        password: urlParams.get('password') || null
     });
 }
 
@@ -123,4 +124,31 @@ socket.on('startGame', function() {
 socket.on('gameOverDisconnect', function() {
     gameOver = true;
     updateStatus()
+});
+
+socket.on('joinError', function(data) {
+    alert('Error: ' + data.message);
+    window.location.href = '/';
+});
+
+socket.on('roomCreated', function(data) {
+    console.log('Room created:', data.code);
+});
+
+// Handle connection errors
+socket.on('connect_error', function(error) {
+    console.error('Connection error:', error);
+    alert('Connection error. Please check if the server is running.');
+});
+
+socket.on('disconnect', function(reason) {
+    console.log('Disconnected:', reason);
+    if (reason === 'io server disconnect') {
+        alert('Server disconnected. Please refresh the page.');
+    }
+});
+
+// Handle connection success
+socket.on('connect', function() {
+    console.log('Connected to server');
 });

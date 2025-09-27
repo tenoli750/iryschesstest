@@ -1,22 +1,236 @@
 <html>
     <head>
         {{> head}}
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                max-width: 600px;
+                margin: 0 auto;
+                padding: 20px;
+                background-color: #f5f5f5;
+            }
+            .container {
+                background: white;
+                padding: 20px;
+                border-radius: 10px;
+                box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+                margin-bottom: 20px;
+            }
+            .room-list {
+                background: #f8f9fa;
+                border: 1px solid #dee2e6;
+                border-radius: 5px;
+                padding: 15px;
+                margin-top: 20px;
+            }
+            .room-item {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 10px;
+                margin: 5px 0;
+                background: white;
+                border: 1px solid #e9ecef;
+                border-radius: 5px;
+                cursor: pointer;
+                transition: background-color 0.2s;
+            }
+            .room-item:hover {
+                background-color: #e9ecef;
+            }
+            .room-code {
+                font-weight: bold;
+                color: #495057;
+            }
+            .room-status {
+                color: #6c757d;
+                font-size: 0.9em;
+            }
+            .room-password {
+                color: #dc3545;
+                font-size: 0.8em;
+                margin-left: 10px;
+            }
+            .join-btn {
+                background: #007bff;
+                color: white;
+                border: none;
+                padding: 5px 10px;
+                border-radius: 3px;
+                cursor: pointer;
+                font-size: 0.8em;
+            }
+            .join-btn:hover {
+                background: #0056b3;
+            }
+            input[type="text"], input[type="password"] {
+                padding: 10px;
+                border: 1px solid #ced4da;
+                border-radius: 5px;
+                width: 150px;
+                margin-right: 10px;
+                margin-bottom: 10px;
+            }
+            button {
+                padding: 10px 20px;
+                background: #28a745;
+                color: white;
+                border: none;
+                border-radius: 5px;
+                cursor: pointer;
+                margin-right: 10px;
+                margin-bottom: 10px;
+            }
+            button:hover {
+                background: #218838;
+            }
+            #refreshRooms {
+                background: #6c757d;
+            }
+            #refreshRooms:hover {
+                background: #545b62;
+            }
+            .error {
+                color: red;
+                margin-top: 10px;
+            }
+            .loading {
+                color: #6c757d;
+                font-style: italic;
+            }
+            .form-group {
+                margin-bottom: 15px;
+            }
+            .form-group label {
+                display: block;
+                margin-bottom: 5px;
+                font-weight: bold;
+            }
+        </style>
     </head>
     <body>
-        <h2>Game code</h2>
-        <input type="text" id="codeInput">
-        <button id="createGame">Create game</button>
-        <button id="joinGame">Join game</button>
-        <div style="color: red" id="errorMessage"></div>
+        <div class="container">
+            <h1>♟️ Chess Game</h1>
+            
+            <h2>Create or Join Game</h2>
+            <div class="form-group">
+                <label for="codeInput">Room Name:</label>
+                <input type="text" id="codeInput" placeholder="Enter room name (e.g., 'My Chess Room')">
+            </div>
+            <div class="form-group">
+                <label for="passwordInput">Password (Optional):</label>
+                <input type="password" id="passwordInput" placeholder="Enter password">
+            </div>
+            <button id="createGame">Create Game</button>
+            <button id="joinGame">Join Game</button>
+            <div class="error" id="errorMessage"></div>
+        </div>
+
+        <div class="container">
+            <h2>Active Game Rooms</h2>
+            <button id="refreshRooms">🔄 Refresh Rooms</button>
+            <div class="room-list">
+                <div id="roomList">
+                    <div class="loading">Loading rooms...</div>
+                </div>
+            </div>
+        </div>
 
         <script>
+            // Game creation and joining
             $('#createGame').on('click', function() {
-                window.location.replace('/white?code=' + $('#codeInput').val());
+                const code = $('#codeInput').val().trim();
+                const password = $('#passwordInput').val().trim();
+                
+                if (!code) {
+                    $('#errorMessage').text('Please enter a room name');
+                    return;
+                }
+                
+                const params = new URLSearchParams();
+                params.append('code', code);
+                if (password) {
+                    params.append('password', password);
+                }
+                
+                window.location.replace('/white?' + params.toString());
             });
+            
             $('#joinGame').on('click', function() {
-                window.location.replace('/black?code=' + $('#codeInput').val());
+                const code = $('#codeInput').val().trim();
+                const password = $('#passwordInput').val().trim();
+                
+                if (!code) {
+                    $('#errorMessage').text('Please enter a room name');
+                    return;
+                }
+                
+                const params = new URLSearchParams();
+                params.append('code', code);
+                if (password) {
+                    params.append('password', password);
+                }
+                
+                window.location.replace('/black?' + params.toString());
             });
 
+            // Room list functionality
+            function loadRooms() {
+                $('#roomList').html('<div class="loading">Loading rooms...</div>');
+                
+                fetch('/api/games')
+                    .then(response => response.json())
+                    .then(data => {
+                        console.log('API Response:', data);
+                        if (data.activeGames && data.activeGames.length > 0) {
+                            let roomHtml = '';
+                            data.activeGames.forEach(room => {
+                                // Handle undefined values
+                                const roomName = room.code || 'Unknown Room';
+                                const playerCount = room.players || 0;
+                                const hasPassword = room.hasPassword || false;
+                                
+                                const passwordIcon = hasPassword ? '🔒' : '';
+                                roomHtml += `
+                                    <div class="room-item">
+                                        <div>
+                                            <div class="room-code">Room: ${roomName} ${passwordIcon}</div>
+                                            <div class="room-status">Players: ${playerCount}/2</div>
+                                            ${hasPassword ? '<div class="room-password">Password Protected</div>' : ''}
+                                        </div>
+                                        <button class="join-btn" onclick="joinRoom('${roomName}')">Join</button>
+                                    </div>
+                                `;
+                            });
+                            $('#roomList').html(roomHtml);
+                        } else {
+                            $('#roomList').html('<div style="text-align: center; color: #6c757d; padding: 20px;">No active rooms. Create a new game!</div>');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error loading rooms:', error);
+                        $('#roomList').html('<div style="color: red; text-align: center; padding: 20px;">Error loading rooms. Please try again.<br>Error: ' + error.message + '</div>');
+                    });
+            }
+
+            function joinRoom(roomCode) {
+                $('#codeInput').val(roomCode);
+                // Focus on password field if room has password
+                $('#passwordInput').focus();
+            }
+
+            // Refresh rooms button
+            $('#refreshRooms').on('click', function() {
+                loadRooms();
+            });
+
+            // Auto-refresh rooms every 10 seconds
+            setInterval(loadRooms, 10000);
+
+            // Load rooms on page load
+            loadRooms();
+
+            // Handle URL parameters
             var urlParams = new URLSearchParams(window.location.search);
             if (urlParams.get('error') == 'invalidCode') {
                 $('#errorMessage').text('Invalid invite code');
